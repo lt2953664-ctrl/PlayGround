@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Neighborhood Cruiser</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9ad0ef;font-family:system-ui,-apple-system,sans-serif}canvas{display:block}.hud{position:fixed;inset:0;pointer-events:none}.brand{position:absolute;left:22px;top:17px;color:white;text-shadow:0 2px 8px #16364a;font-weight:900;font-size:18px;letter-spacing:.5px}.brand small{display:block;font-size:10px;letter-spacing:3px;opacity:.8}.speed{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:118px;height:118px;border:3px solid rgba(255,255,255,.78);border-radius:50%;background:rgba(18,35,48,.58);box-shadow:0 8px 25px rgba(0,0,0,.2);color:#fff;text-align:center;padding-top:24px;backdrop-filter:blur(8px)}.speed b{display:block;font-size:38px;line-height:38px}.speed span{font-size:10px;letter-spacing:2px}.gear{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);color:#ffcf57;font-weight:bold;font-size:13px}.controls{position:absolute;inset:0;pointer-events:none}.ctrl{pointer-events:auto;position:absolute;width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(18,35,48,.38);color:white;font-size:29px;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;backdrop-filter:blur(5px)}.left{left:20px;bottom:24px}.right{right:20px;bottom:24px}.drive{bottom:112px;right:20px;height:68px;width:68px}.reverse{bottom:24px;right:108px;height:68px;width:68px}.controls.dual{display:none}.hint{position:absolute;top:18px;right:18px;color:white;text-shadow:0 2px 5px #254a63;font-size:12px;text-align:right}.toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);background:rgba(15,31,43,.82);color:white;border-radius:12px;padding:10px 16px;font-size:13px;opacity:0;transition:.25s}.toast.show{opacity:1}@media(pointer:coarse){.hint{display:none}.controls.dual{display:block}.speed{width:94px;height:94px;padding-top:17px}.speed b{font-size:30px}.left,.right{bottom:18px}.left{left:18px}.right{right:18px}.drive{bottom:106px}.reverse{bottom:18px;right:106px}}
+</style></head><body>
+<div class="hud"><div class="brand">CITY CRUISE<small>NEIGHBORHOOD</small></div><div class="hint">WASD / ARROWS · Drive<br>CAMERA · Mouse drag</div><div class="gear" id="gear">D</div><div class="speed"><b id="speed">0</b><span>KM/H</span></div><div class="toast" id="toast">2020 Toyota C-HR</div><div class="controls dual"><div class="ctrl left" data-key="ArrowLeft">↶</div><div class="ctrl right" data-key="ArrowRight">↷</div><div class="ctrl drive" data-key="ArrowUp">▲</div><div class="ctrl reverse" data-key="ArrowDown">▼</div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91cbea);scene.fog=new THREE.Fog(0x91cbea,85,230);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff6ff,0x8da67c,2.2));const sun=new THREE.DirectionalLight(0xfff1cf,3);sun.position.set(-60,90,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const mat=(c,r=.7)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o};
+// ground and roads
+box(240,.2,240,mat(0x7eb65d),0,-.11,0).receiveShadow=true;
+function road(x,z,w,d){const r=box(w,.08,d,mat(0x424850),x,.01,z);r.receiveShadow=true; for(let i=-d/2+3;i<d/2;i+=8){if(d>w)box(.12,.025,3,mat(0xdedcbe),x,.06,z+i);else box(3,.025,.12,mat(0xdedcbe),x+i,.06,z)}}
+road(0,0,18,220);road(0,0,220,18);road(-62,0,14,220);road(62,0,14,220);
+// sidewalks
+for(const z of [-13,13,-76,76]) box(220,.12,5,mat(0xbfc1b9),0,.08,z);
+for(const x of [-41,41,-69,69]) box(5,.12,220,mat(0xbfc1b9),x,.08,0);
+// houses
+const houseColors=[0xeacb9d,0xb9d2df,0xd1b4a4,0xdde1c8,0xc9b59e];
+function house(x,z,s=1,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);const c=houseColors[Math.abs(Math.round(x+z*3))%houseColors.length];
+ const base=new THREE.Mesh(new THREE.BoxGeometry(18*s,10*s,14*s),mat(c));base.position.y=5*s;base.castShadow=base.receiveShadow=true;g.add(base);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(14*s,6*s,4),mat(0x4b555c));roof.position.y=13*s;roof.rotation.y=Math.PI/4;roof.scale.z=.75;roof.castShadow=true;g.add(roof);
+ const door=new THREE.Mesh(new THREE.BoxGeometry(3.5*s,6*s,.25),mat(0x5b4434));door.position.set(0,3*s,7.1*s);g.add(door);
+ for(const dx of [-5.5,5.5]){const win=new THREE.Mesh(new THREE.BoxGeometry(3.8*s,3.5*s,.25),mat(0x88b9c8,.25));win.position.set(dx*s,6*s,7.1*s);g.add(win)}
+ const garage=new THREE.Mesh(new THREE.BoxGeometry(7*s,5*s,.3),mat(0xd6d1c3));garage.position.set(9*s,2.5*s,7.1*s);g.add(garage);}
+for(const x of [-92,-92,-92,-20,20,92,92,92]){};
+[[-92,-48,1,0],[-92,48,1,0],[92,-48,1,Math.PI],[92,48,1,Math.PI],[-48,-92,1,Math.PI/2],[48,-92,1,Math.PI/2],[-48,92,1,-Math.PI/2],[48,92,1,-Math.PI/2],[-30,-48,1,0],[30,-48,1,0],[-30,48,1,0],[30,48,1,0]].forEach(v=>house(...v));
+// trees
+function tree(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35,.55,4,8),mat(0x73513a));trunk.position.set(x,2,z);trunk.castShadow=true;scene.add(trunk);const leaf=new THREE.Mesh(new THREE.SphereGeometry(3.2,10,7),mat(0x477d45));leaf.position.set(x,6,z);leaf.scale.y=1.25;leaf.castShadow=true;scene.add(leaf)}
+[[-25,-20],[25,-22],[-25,20],[25,22],[-78,-20],[78,20],[-78,78],[78,-78],[-105,-95],[105,95],[-105,95],[105,-95],[35,-110],[-35,110]].forEach(p=>tree(...p));
+// street lights
+for(let z=-100;z<=100;z+=40){for(const x of [-10,10]){box(.18,7,.18,mat(0x30383d),x,3.5,z);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.5,8,6),mat(0xffd98a));lamp.position.set(x,7,z);scene.add(lamp)}}
+// car group
+const car=new THREE.Group();scene.add(car);
+const bodyMat=new THREE.MeshPhysicalMaterial({color:0xb6bcbc,metalness:.65,roughness:.22,clearcoat:.8});
+function carBox(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;car.add(o);return o}
+carBox(3.9,1.15,7.8,bodyMat,0,1.15,0);carBox(3.45,.9,4.0,bodyMat,0,2.15,-.25);
+// windows and roof
+for(const z of [-1.7,1.1]){const side=new THREE.Mesh(new THREE.BoxGeometry(.08,1.05,2.7),mat(0x1d3039,.15));side.position.set(1.73,2.15,z);car.add(side);const side2=side.clone();side2.position.x=-1.73;car.add(side2)}
+const roof=carBox(3.2,.18,3.5,bodyMat,0,2.72,-.25);roof.rotation.x=-.02;
+// lights
+for(const x of [-1.25,1.25]){const hl=new THREE.Mesh(new THREE.BoxGeometry(.9,.35,.08),mat(0xeefaff,0.1));hl.position.set(x,1.35,-3.94);car.add(hl);const rl=new THREE.Mesh(new THREE.BoxGeometry(.8,.28,.08),mat(0xa90016));rl.position.set(x,1.25,3.94);car.add(rl)}
+// wheels
+const wheels=[];for(const x of [-2.05,2.05])for(const z of [-2.45,2.45]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.82,.82,.45,20),mat(0x17191b));w.position.set(x,.82,z);w.rotation.z=Math.PI/2;w.castShadow=true;car.add(w);wheels.push(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.46,12),mat(0x92999a));hub.position.copy(w.position);hub.rotation.z=Math.PI/2;car.add(hub)}
+car.position.set(0,.05,42);car.rotation.y=0;
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.prevent.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('[data-key]').forEach(el=>{const k=el.dataset.key;el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});el.addEventListener('pointerup',()=>keys[k]=false);el.addEventListener('pointercancel',()=>keys[k]=false)});
+let speed=0,heading=0,camAngle=Math.PI,camPitch=.38;
+let dragging=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY});addEventListener('pointermove',e=>{if(dragging){camAngle-= (e.clientX-lastX)*.005;camPitch=Math.max(.12,Math.min(.85,camPitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY}});addEventListener('pointerup',()=>dragging=false);
+const toast=document.getElementById('toast');toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2200);
+let last=performance.now();function animate(t){requestAnimationFrame(animate);const dt=Math.min((t-last)/1000,.05);last=t;
+const throttle=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+if(throttle)speed+=throttle*15*dt;else speed*=Math.pow(.985,dt*60);speed=Math.max(-8,Math.min(24,speed));
+const steer=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);if(Math.abs(speed)>.25)heading-=steer*Math.abs(speed)*.025*dt*2.2;
+car.rotation.y=heading;car.position.x+=Math.sin(heading)*speed*dt;car.position.z+=Math.cos(heading)*speed*dt;
+car.position.x=Math.max(-112,Math.min(112,car.position.x));car.position.z=Math.max(-112,Math.min(112,car.position.z));
+wheels.forEach(w=>w.rotation.x-=speed*dt/.82);
+const dist=17,look=new THREE.Vector3(car.position.x,1.5,car.position.z);const target=new THREE.Vector3(look.x+Math.sin(camAngle)*dist*Math.cos(camPitch),look.y+dist*Math.sin(camPitch),look.z+Math.cos(camAngle)*dist*Math.cos(camPitch));camera.position.lerp(target,.09);camera.lookAt(look);
+document.getElementById('speed').textContent=Math.round(Math.abs(speed)*3.6);document.getElementById('gear').textContent=speed<-.2?'R':'D';renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
